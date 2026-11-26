@@ -20,6 +20,8 @@ import {
 } from "@/lib/build-activity";
 import { WriteApprovalPrompt, type PendingWriteAction } from "@/components/WriteApprovalPrompt";
 import { QuestionPrompt, type PendingQuestion } from "@/components/QuestionPrompt";
+import { BusinessContextPanel } from "@/components/BusinessContextPanel";
+import { hasFilledContext, type BusinessContext } from "@/lib/business-context";
 import { ConnectDatabaseCard } from "@/components/ConnectDatabaseCard";
 import { FileTree } from "@/components/FileTree";
 import { SandpackPreview } from "@/components/SandpackPreview";
@@ -37,7 +39,7 @@ import {
   RotateCw, Monitor, Smartphone, Tablet,
   Search, Copy, Check, Globe, Code2, FileDiff as FileDiffIcon,
   History, PanelLeft, PanelLeftClose, PanelLeftOpen, Github, Download,
-  Square, ExternalLink, Plus, X,
+  Square, ExternalLink, Plus, X, Sparkles,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -263,6 +265,10 @@ function WorkspacePage() {
   const [device,       setDevice]       = useState<Device>("desktop");
   const [reloadKey,    setReloadKey]    = useState(0);
   const [projectName,  setProjectName]  = useState<string>("");
+  // Feeds the build prompt (backend: `## Business Context`). Loaded with the
+  // project so the header can show whether it has ever been filled in.
+  const [businessContext,  setBusinessContext]  = useState<BusinessContext>({});
+  const [showContextPanel, setShowContextPanel] = useState(false);
   const [chatCollapsed,  setChatCollapsed]  = useState(false);
   const [showHistory,    setShowHistory]    = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
@@ -326,13 +332,21 @@ function WorkspacePage() {
   // Fetch project name with auth via apiGet (handles token automatically).
   // Fetch the project title for the chat and preview header.
   useEffect(() => {
-    apiGet<{ project?: { name?: string; description?: string }; name?: string; title?: string }>(
+    apiGet<{
+      project?: { name?: string; description?: string; businessContext?: BusinessContext };
+      name?: string;
+      title?: string;
+    }>(
       `/api/projects/${projectId}`,
       { silent: true },
     )
       .then(d => {
         const name = d?.project?.name ?? d?.name ?? d?.title;
         if (name) setProjectName(name);
+        // The column is non-null with a {} default, so an untouched project
+        // returns an empty object rather than nothing.
+        const bc = d?.project?.businessContext;
+        if (bc && typeof bc === "object") setBusinessContext(bc);
       })
       .catch(() => {});
   }, [projectId]);
@@ -1409,7 +1423,19 @@ function WorkspacePage() {
           onCollapse={toggleChat}
           showHistory={showHistory}
           onToggleHistory={() => setShowHistory(v => !v)}
+          showContextPanel={showContextPanel}
+          contextFilled={hasFilledContext(businessContext)}
+          onToggleContext={() => setShowContextPanel(v => !v)}
         />
+
+        {showContextPanel && (
+          <BusinessContextPanel
+            projectId={projectId}
+            initial={businessContext}
+            onClose={() => setShowContextPanel(false)}
+            onSaved={setBusinessContext}
+          />
+        )}
 
         {/* Mounted over the whole workspace, not inside the chat panel: the
             build is stopped until this is answered, so it should not be
@@ -1623,6 +1649,7 @@ function WorkspaceTopBar({
   buildStatus, onReload, files,
   previewUrl, codeQuery, onCodeQueryChange,
   chatCollapsed, onCollapse, showHistory, onToggleHistory,
+  showContextPanel, contextFilled, onToggleContext,
 }: {
   showWorkspaceTools: boolean;
   projectId: string;
@@ -1642,6 +1669,9 @@ function WorkspaceTopBar({
   onCollapse: () => void;
   showHistory: boolean;
   onToggleHistory: () => void;
+  showContextPanel: boolean;
+  contextFilled: boolean;
+  onToggleContext: () => void;
 }) {
   const isBuilding = buildStatus === "running";
   const rawName = projectName || projectId.slice(0, 8);
@@ -1691,6 +1721,16 @@ function WorkspaceTopBar({
             they actually act on, rather than across the header with the
             preview actions. */}
         <div className="ml-1 flex items-center gap-0.5">
+          <button
+            onClick={onToggleContext}
+            className={cn(
+              "ws-iconbtn",
+              (showContextPanel || contextFilled) && "text-orange-400",
+            )}
+            title={contextFilled ? "AI project context" : "AI project context — not set"}
+          >
+            <Sparkles className="h-4 w-4" />
+          </button>
           <button
             onClick={onToggleHistory}
             className={cn("ws-iconbtn", showHistory && "text-orange-400")}

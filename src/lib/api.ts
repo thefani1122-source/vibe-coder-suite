@@ -188,3 +188,129 @@ export async function connectMcp(slug: string, creds: Record<string, string>): P
 export async function disconnectMcp(slug: string): Promise<void> {
   await apiDelete(`/api/integrations/mcp/${slug}`);
 }
+
+// ── Importing code that already exists ───────────────────────────────────────
+
+/**
+ * The three doors into analysis, from the frontend's side.
+ *
+ * The backend has one HTTP route and two tool paths, which is not an oversight
+ * but the shape of the problem. A GitHub repository — whether reached through
+ * the user's connected account or as a public URL — is fetched by the SERVER
+ * inside an agent turn, because that is where the files have somewhere to go:
+ * a turn's analysis set. An HTTP request has no turn. So a URL import does not
+ * post a repository anywhere; it creates the project and asks the assistant to
+ * look at the repository, and the assistant's `ingest_repo` tool does the
+ * fetching.
+ *
+ * An archive is different. The bytes are on the user's machine, so they have
+ * to be uploaded before any turn can see them, and that is the one route.
+ */
+
+export type ProjectSummary = { id: string; name: string; slug?: string };
+
+export async function createProject(name: string, description?: string): Promise<ProjectSummary> {
+  const res = await apiPost<{ project?: ProjectSummary } | ProjectSummary>("/api/projects", {
+    name,
+    mode: "fast" as const,
+    ...(description ? { description } : {}),
+  });
+  const wrapped = (res as { project?: ProjectSummary }).project;
+  return wrapped ?? (res as ProjectSummary);
+}
+
+export type IngestUploadResult = {
+  ok: true;
+  written: number;
+  refusedCount: number;
+  /** Named, not just counted — a member refused for escaping the destination is
+   *  something the uploader should see. */
+  refused: string[];
+  next: string;
+};
+
+/**
+ * Upload an archive into a project.
+ *
+ * Sent as FormData deliberately, and NOT through `apiPost`, which would
+ * `JSON.stringify` the body and post the string `"[object FormData]"`. `api()`
+ * already leaves the Content-Type unset for a FormData body so the browser can
+ * set the multipart boundary itself; setting it by hand omits the boundary and
+ * the server cannot parse the body.
+ *
+ * The field name is `file`, which is what the route requires.
+ */
+export async function uploadProjectArchive(
+  projectId: string,
+  file: File,
+): Promise<IngestUploadResult> {
+  const form = new FormData();
+  form.append("file", file);
+  return api<IngestUploadResult>(`/api/projects/${projectId}/ingest`, {
+    method: "POST",
+    body: form,
+  });
+}
+
+/** Mirrors MAX_UPLOAD_BYTES in the backend's ingest route. Checked here too so
+ *  a 70 MB file is refused before it is uploaded rather than after. */
+export const MAX_ARCHIVE_BYTES = 64 * 1024 * 1024;
+
+/** Archive formats the sandbox-side extractor handles. */
+export const ACCEPTED_ARCHIVE_EXTENSIONS = [".zip", ".tar", ".tar.gz", ".tgz"] as const;
+
+export function archiveRejectionReason(file: File): string | null {
+  const name = file.name.toLowerCase();
+  if (!ACCEPTED_ARCHIVE_EXTENSIONS.some((ext) => name.endsWith(ext))) {
+    return `${file.name} is not an archive. Zip the project folder and upload the .zip (or a .tar.gz).`;
+  }
+  if (file.size === 0) return "That file is empty.";
+  if (file.size > MAX_ARCHIVE_BYTES) {
+    return `That archive is ${Math.round(file.size / 1024 / 1024)} MB; the limit is ${MAX_ARCHIVE_BYTES / 1024 / 1024} MB. Most of the size is usually node_modules or .git — delete those before zipping.`;
+  }
+  return null;
+}
+
+/** The URL shapes the backend's host-locked parser accepts. Checked here so a
+ *  GitLab or Bitbucket URL is explained rather than silently failing later. */
+const GITHUB_URL_RE =
+  /^(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\/(?:tree|blob)\/([^/\s]+))?\/?$/;
+
+export type ParsedRepoUrl = { owner: string; repo: string; ref?: string };
+
+export function parseGitHubUrl(input: string): ParsedRepoUrl | null {
+  const match = GITHUB_URL_RE.exec(input.trim());
+  if (!match) return null;
+  const [, owner, repo, ref] = match;
+  if (!owner || !repo) return null;
+  return { owner, repo, ...(ref ? { ref } : {}) };
+}
+
+/**
+ * Send one message into a project and return the session it started.
+ *
+ * Deliberately the same `/api/build/fast` entry `PromptComposer` posts to,
+ * rather than a second endpoint for analysis. The backend classifies intent
+ * when the request arrives: "explain this code and find any bugs" is a `query`
+ * and takes the cheap path, while "build me a fitness tracker" is a build. One
+ * door, and the server decides — which means an import cannot drift out of
+ * step with how a normal message is handled.
+ *
+ * The response shape is read defensively because the backend wraps it as
+ * `{ session: { sessionId } }` and has used flatter shapes before; the composer
+ * reads it the same way, and this follows that rather than inventing a second
+ * convention.
+ */
+export async function startAnalysis(
+  projectId: string,
+  prompt: string,
+): Promise<string | undefined> {
+  const res = await apiPost<Record<string, unknown>>("/api/build/fast", {
+    project_id: projectId,
+    prompt,
+  });
+  const session = res?.["session"] as Record<string, unknown> | undefined;
+  const id =
+    session?.["sessionId"] ?? session?.["session_id"] ?? res?.["sessionId"] ?? res?.["session_id"];
+  return typeof id === "string" && id.length > 0 ? id : undefined;
+}

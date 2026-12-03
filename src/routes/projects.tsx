@@ -7,8 +7,9 @@ import { RequireAuth } from "@/components/RequireAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Plus, Search, MoreVertical } from "lucide-react";
+import { Plus, Search, MoreVertical, FolderUp } from "lucide-react";
 import { apiGet, apiDelete } from "@/lib/api";
+import { ImportProjectDialog } from "@/components/ImportProjectDialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -36,6 +37,7 @@ function ProjectsPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
 
   const handleProjectClick = async (projectId: string) => {
     const res = await apiGet<{ sessionId?: string; session_id?: string }>(
@@ -80,13 +82,24 @@ function ProjectsPage() {
                   : `${filtered.length} project${filtered.length !== 1 ? "s" : ""} · all your vibes in one place.`}
               </p>
             </div>
-            <Button
-              className="gap-2 bg-gradient-to-r from-primary to-[oklch(0.72_0.20_35)] text-primary-foreground"
-              onClick={() => navigate({ to: "/" })}
-            >
-              <Plus className="h-4 w-4" /> New Project
-            </Button>
+            <div className="flex items-center gap-2">
+              {/* Importing sits next to New Project because they are the two
+                  ways a project begins, and until now only one of them had a
+                  handle: the whole ingestion engine in the backend was
+                  reachable by nobody. */}
+              <Button variant="outline" className="gap-2" onClick={() => setImportOpen(true)}>
+                <FolderUp className="h-4 w-4" /> Import existing code
+              </Button>
+              <Button
+                className="gap-2 bg-gradient-to-r from-primary to-[oklch(0.72_0.20_35)] text-primary-foreground"
+                onClick={() => navigate({ to: "/" })}
+              >
+                <Plus className="h-4 w-4" /> New Project
+              </Button>
+            </div>
           </div>
+
+          <ImportProjectDialog open={importOpen} onOpenChange={setImportOpen} />
 
           <div className="relative max-w-md">
             <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

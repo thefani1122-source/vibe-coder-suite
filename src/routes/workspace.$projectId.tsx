@@ -6,7 +6,7 @@ import { AppSidebar } from "@/components/AppSidebar";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { RequireAuth } from "@/components/RequireAuth";
 import { ChatPanel, type BuildMessage } from "@/components/ChatPanel";
-import type { CheckRow } from "@/components/BuildReceipt";
+import type { BuildEvidence, CheckRow } from "@/components/BuildReceipt";
 import { ChangesPanel } from "@/components/ChangesPanel";
 import { collectEdits } from "@/lib/build-timeline";
 import type { FileDiff } from "@/components/DiffView";
@@ -276,6 +276,7 @@ function WorkspacePage() {
   // finished session, so it survives a reload rather than only existing in
   // the moment it was emitted.
   const [checks, setChecks] = useState<CheckRow[] | null>(null);
+  const [evidence, setEvidence] = useState<BuildEvidence | null>(null);
   // Read off the messages rather than tracked separately — the diffs are
   // already on the rows that reported them, and those are already saved and
   // replayed.
@@ -482,8 +483,12 @@ function WorkspacePage() {
       setMessages((prev) => appendCommentary(prev, chunk));
     });
 
-    socket.on("build:checks", (data: { rows?: CheckRow[] }) => {
+    socket.on("build:checks", (data: { rows?: CheckRow[]; evidence?: BuildEvidence }) => {
       if (Array.isArray(data.rows)) setChecks(data.rows);
+      // Absent on a build whose screenshot could not be taken. Cleared rather
+      // than left alone, so a later build never shows an earlier build's
+      // picture as evidence for itself.
+      setEvidence(data.evidence?.screenshot ? data.evidence : null);
     });
 
     socket.on("build:token", (data: { text?: string; token?: string }) => {
@@ -1473,6 +1478,7 @@ function WorkspacePage() {
                 receipt={receipt}
                 receiptSessionId={receiptSessionId}
                 checks={checks}
+                evidence={evidence}
                 activity={activity}
                 messages={messages}
                 isBuilding={isBuilding}
@@ -1858,7 +1864,7 @@ function WorkspaceTopBar({
 /* ═══════════════════════════════════════════════════════════════════════════ */
 
 function ChatColumn({
-  receipt, receiptSessionId, checks, activity,
+  receipt, receiptSessionId, checks, evidence, activity,
   messages, isBuilding, currentAgent, onSend, onStop, projectName, isClarifying,
   centered = false,
   pendingWrites = [], onWriteDecision, pendingQuestions = [], onAnswer,
@@ -1867,6 +1873,7 @@ function ChatColumn({
   receipt?: BuildReceiptOutcome | null;
   receiptSessionId?: string;
   checks?: CheckRow[] | null;
+  evidence?: BuildEvidence | null;
   activity?: string | null;
   messages: BuildMessage[];
   isBuilding: boolean;
@@ -1897,8 +1904,8 @@ function ChatColumn({
   }>>([]);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const receiptFooter = useMemo(
-    () => <BuildReceipt key={receiptSessionId} outcome={receipt} checks={checks} />,
-    [receipt, receiptSessionId, checks],
+    () => <BuildReceipt key={receiptSessionId} outcome={receipt} checks={checks} evidence={evidence} />,
+    [receipt, receiptSessionId, checks, evidence],
   );
   void currentAgent;
 

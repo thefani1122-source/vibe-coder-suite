@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { CheckCircle2, CircleHelp, XCircle, AlertTriangle, Minus } from "lucide-react";
 import { receiptRequirements, type BuildReceiptOutcome } from "@/lib/build-receipt";
 
@@ -16,6 +17,19 @@ export interface CheckRow {
   detail?: string;
 }
 
+/** The screenshot the build took of the app it delivered. Mirrors
+ *  ScreenshotEvidence in the backend's src/verify/build-evidence.ts. */
+export interface BuildEvidence {
+  screenshot?: {
+    url: string;
+    viewport: "desktop" | "mobile";
+    width: number;
+    height: number;
+    capturedAtMs: number;
+    expiresInSeconds: number;
+  };
+}
+
 const checkStates = {
   pass: { Icon: CheckCircle2, color: "text-emerald-400" },
   fail: { Icon: XCircle, color: "text-rose-400" },
@@ -24,6 +38,45 @@ const checkStates = {
   // this card is that a mark on it means something was actually established.
   skip: { Icon: Minus, color: "text-muted-foreground" },
 };
+
+/**
+ * The app, as it looked when the build finished.
+ *
+ * Deliberately BELOW the list of checks. A screenshot at the top of a receipt
+ * dominates it, and a column of ticks under a picture reads as the picture's
+ * guarantee — which is the over-claim the rest of this card exists to stop.
+ * The claims come first; this illustrates them.
+ *
+ * The link is a signed storage URL and it expires, so a receipt reopened a day
+ * later will fail to load it. That is handled by hiding the figure rather than
+ * leaving a broken image in a report about trustworthiness.
+ */
+function Evidence({ evidence }: { evidence?: BuildEvidence | null }) {
+  const shot = evidence?.screenshot;
+  const [failed, setFailed] = useState(false);
+  if (!shot || failed) return null;
+  const where = shot.viewport === "mobile" ? "on a phone-sized screen" : "on a desktop screen";
+  return (
+    <figure className="mb-4 border-b border-border pb-4">
+      <h4 className="mb-2.5 text-xs font-medium text-muted-foreground">
+        What the app looked like when I finished
+      </h4>
+      <img
+        src={shot.url}
+        width={shot.width}
+        height={shot.height}
+        alt={`The app's home page ${where}, captured when the build finished`}
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="w-full rounded-lg border border-border bg-muted/40"
+      />
+      <figcaption className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        The home page {where}, as it looked when this build finished. It shows how the page
+        looked — not that anything on it works, and not that the other pages exist.
+      </figcaption>
+    </figure>
+  );
+}
 
 /**
  * What the build checked before handing the app over.
@@ -62,15 +115,20 @@ function Checks({ rows }: { rows: CheckRow[] }) {
 export function BuildReceipt({
   outcome,
   checks,
+  evidence,
 }: {
   outcome?: BuildReceiptOutcome | null;
   checks?: CheckRow[] | null;
+  evidence?: BuildEvidence | null;
 }) {
   const audit = outcome?.completionAudit;
   const rows = checks ?? [];
   // The gates are worth showing on their own: a build with no audit still
   // checked that the app opens and compiles, and that is the part a person
   // most wants to see.
+  // A screenshot alone is not a receipt: with no checks and no audit there is
+  // nothing it would be evidence FOR, and a lone picture would read as a
+  // verdict nobody reached.
   if (!audit && rows.length === 0) return null;
   const requirements = audit ? receiptRequirements(audit) : [];
   const confirmed = requirements.filter((r) => r.status === "proven").length;
@@ -93,6 +151,7 @@ export function BuildReceipt({
         </p>
       )}
       <Checks rows={rows} />
+      <Evidence evidence={evidence} />
       {dropped > 0 && (
         <p className="mt-3 rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs leading-relaxed text-foreground">
           {dropped} {dropped === 1 ? "additional requirement was" : "additional requirements were"}{" "}

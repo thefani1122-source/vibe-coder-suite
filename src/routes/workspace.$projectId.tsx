@@ -20,9 +20,8 @@ import {
 } from "@/lib/build-activity";
 import { WriteApprovalPrompt, type PendingWriteAction } from "@/components/WriteApprovalPrompt";
 import { QuestionPrompt, type PendingQuestion } from "@/components/QuestionPrompt";
-import { BusinessContextPanel } from "@/components/BusinessContextPanel";
 import { ProjectKeysPanel } from "@/components/ProjectKeysPanel";
-import { hasFilledContext, type BusinessContext } from "@/lib/business-context";
+import type { BusinessContext } from "@/lib/business-context";
 import { ConnectDatabaseCard } from "@/components/ConnectDatabaseCard";
 import { FileTree } from "@/components/FileTree";
 import { SandpackPreview } from "@/components/SandpackPreview";
@@ -40,7 +39,7 @@ import {
   RotateCw, Monitor, Smartphone, Tablet,
   Search, Copy, Check, Globe, Code2, FileDiff as FileDiffIcon,
   History, PanelLeft, PanelLeftClose, PanelLeftOpen, Github, Download,
-  Square, ExternalLink, Plus, X, Sparkles, KeyRound,
+  Square, ExternalLink, Plus, X, KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -268,12 +267,10 @@ function WorkspacePage() {
   const [projectName,  setProjectName]  = useState<string>("");
   // Feeds the build prompt (backend: `## Business Context`). Loaded with the
   // project so the header can show whether it has ever been filled in.
-  const [businessContext,  setBusinessContext]  = useState<BusinessContext>({});
   // The keys this project's own tools may use. Counted, never read:
   // the server returns names only, so nothing here can show a value.
   const [showKeysPanel, setShowKeysPanel] = useState(false);
   const [keyCount, setKeyCount] = useState(0);
-  const [showContextPanel, setShowContextPanel] = useState(false);
   const [chatCollapsed,  setChatCollapsed]  = useState(false);
   const [showHistory,    setShowHistory]    = useState(false);
   const [activity, setActivity] = useState<string | null>(null);
@@ -351,8 +348,6 @@ function WorkspacePage() {
         if (name) setProjectName(name);
         // The column is non-null with a {} default, so an untouched project
         // returns an empty object rather than nothing.
-        const bc = d?.project?.businessContext;
-        if (bc && typeof bc === "object") setBusinessContext(bc);
       })
       .catch(() => {});
   }, [projectId]);
@@ -1436,22 +1431,10 @@ function WorkspacePage() {
           onCollapse={toggleChat}
           showHistory={showHistory}
           onToggleHistory={() => setShowHistory(v => !v)}
-          showContextPanel={showContextPanel}
-          contextFilled={hasFilledContext(businessContext)}
-          onToggleContext={() => setShowContextPanel(v => !v)}
           showKeysPanel={showKeysPanel}
           keyCount={keyCount}
           onToggleKeys={() => setShowKeysPanel(v => !v)}
         />
-
-        {showContextPanel && (
-          <BusinessContextPanel
-            projectId={projectId}
-            initial={businessContext}
-            onClose={() => setShowContextPanel(false)}
-            onSaved={setBusinessContext}
-          />
-        )}
 
         {showKeysPanel && (
           <ProjectKeysPanel
@@ -1674,7 +1657,6 @@ function WorkspaceTopBar({
   buildStatus, onReload, files,
   previewUrl, codeQuery, onCodeQueryChange,
   chatCollapsed, onCollapse, showHistory, onToggleHistory,
-  showContextPanel, contextFilled, onToggleContext,
   showKeysPanel, keyCount, onToggleKeys,
 }: {
   showWorkspaceTools: boolean;
@@ -1695,9 +1677,6 @@ function WorkspaceTopBar({
   onCollapse: () => void;
   showHistory: boolean;
   onToggleHistory: () => void;
-  showContextPanel: boolean;
-  contextFilled: boolean;
-  onToggleContext: () => void;
   showKeysPanel: boolean;
   keyCount: number;
   onToggleKeys: () => void;
@@ -1750,16 +1729,6 @@ function WorkspaceTopBar({
             they actually act on, rather than across the header with the
             preview actions. */}
         <div className="ml-1 flex items-center gap-0.5">
-          <button
-            onClick={onToggleContext}
-            className={cn(
-              "ws-iconbtn",
-              (showContextPanel || contextFilled) && "text-orange-400",
-            )}
-            title={contextFilled ? "AI project context" : "AI project context — not set"}
-          >
-            <Sparkles className="h-4 w-4" />
-          </button>
           <button
             onClick={onToggleKeys}
             className={cn(

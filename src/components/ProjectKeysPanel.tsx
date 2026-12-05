@@ -122,7 +122,10 @@ export function ProjectKeysPanel({
       setValue("");
       setName("");
       setReplaceTarget(null);
-      toast(`${trimmedName} stored`);
+      // The backend restarts the preview so the running app actually reads the
+      // new value — saying only "stored" was how a stored-and-ignored key read
+      // as a working one.
+      toast(`${trimmedName} stored — restarting the preview so your app can use it`);
       await load();
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
@@ -141,7 +144,7 @@ export function ProjectKeysPanel({
     setRemoving(key);
     try {
       await deleteProjectKey(projectId, key);
-      toast(`${key} deleted`);
+      toast(`${key} deleted — restarting the preview without it`);
       await load();
     } finally {
       setRemoving(null);
@@ -267,7 +270,8 @@ export function ProjectKeysPanel({
 
         <p className="mt-3 text-[10px] leading-relaxed text-white/25">
           Encrypted before it is stored, and never shown again — not even here. Entering an existing
-          name asks before it replaces that value.
+          name asks before it replaces that value. Saving one restarts the preview, because a running
+          app only reads its environment at startup.
         </p>
       </div>
     </>

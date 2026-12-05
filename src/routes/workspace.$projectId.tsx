@@ -21,6 +21,7 @@ import {
 import { WriteApprovalPrompt, type PendingWriteAction } from "@/components/WriteApprovalPrompt";
 import { QuestionPrompt, type PendingQuestion } from "@/components/QuestionPrompt";
 import { BusinessContextPanel } from "@/components/BusinessContextPanel";
+import { ProjectKeysPanel } from "@/components/ProjectKeysPanel";
 import { hasFilledContext, type BusinessContext } from "@/lib/business-context";
 import { ConnectDatabaseCard } from "@/components/ConnectDatabaseCard";
 import { FileTree } from "@/components/FileTree";
@@ -39,7 +40,7 @@ import {
   RotateCw, Monitor, Smartphone, Tablet,
   Search, Copy, Check, Globe, Code2, FileDiff as FileDiffIcon,
   History, PanelLeft, PanelLeftClose, PanelLeftOpen, Github, Download,
-  Square, ExternalLink, Plus, X, Sparkles,
+  Square, ExternalLink, Plus, X, Sparkles, KeyRound,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -268,6 +269,10 @@ function WorkspacePage() {
   // Feeds the build prompt (backend: `## Business Context`). Loaded with the
   // project so the header can show whether it has ever been filled in.
   const [businessContext,  setBusinessContext]  = useState<BusinessContext>({});
+  // The keys this project's own tools may use. Counted, never read:
+  // the server returns names only, so nothing here can show a value.
+  const [showKeysPanel, setShowKeysPanel] = useState(false);
+  const [keyCount, setKeyCount] = useState(0);
   const [showContextPanel, setShowContextPanel] = useState(false);
   const [chatCollapsed,  setChatCollapsed]  = useState(false);
   const [showHistory,    setShowHistory]    = useState(false);
@@ -726,7 +731,7 @@ function WorkspacePage() {
     // that unblocks it; the backend otherwise denies on a 2-minute timeout.
     socket.on(
       "build:write_action_approval_required",
-      (d: { toolCallId: string; serverSlug: string; toolName: string; toolInput: unknown; timeoutMs?: number }) => {
+      (d: { toolCallId: string; serverSlug: string; toolName: string; toolInput: unknown; tierNote?: string; timeoutMs?: number }) => {
         setPendingWrites(prev =>
           prev.some(p => p.toolCallId === d.toolCallId)
             ? prev
@@ -735,6 +740,9 @@ function WorkspacePage() {
                 serverSlug: d.serverSlug,
                 toolName: d.toolName,
                 toolInput: d.toolInput,
+                // The backend's reason for asking. Dropping it left the card
+                // asking for permission without saying what for.
+                ...(d.tierNote ? { tierNote: d.tierNote } : {}),
                 expiresAt: Date.now() + (d.timeoutMs ?? 120_000),
               }],
         );
@@ -1431,6 +1439,9 @@ function WorkspacePage() {
           showContextPanel={showContextPanel}
           contextFilled={hasFilledContext(businessContext)}
           onToggleContext={() => setShowContextPanel(v => !v)}
+          showKeysPanel={showKeysPanel}
+          keyCount={keyCount}
+          onToggleKeys={() => setShowKeysPanel(v => !v)}
         />
 
         {showContextPanel && (
@@ -1439,6 +1450,14 @@ function WorkspacePage() {
             initial={businessContext}
             onClose={() => setShowContextPanel(false)}
             onSaved={setBusinessContext}
+          />
+        )}
+
+        {showKeysPanel && (
+          <ProjectKeysPanel
+            projectId={projectId}
+            onClose={() => setShowKeysPanel(false)}
+            onCountChange={setKeyCount}
           />
         )}
 
@@ -1656,6 +1675,7 @@ function WorkspaceTopBar({
   previewUrl, codeQuery, onCodeQueryChange,
   chatCollapsed, onCollapse, showHistory, onToggleHistory,
   showContextPanel, contextFilled, onToggleContext,
+  showKeysPanel, keyCount, onToggleKeys,
 }: {
   showWorkspaceTools: boolean;
   projectId: string;
@@ -1678,6 +1698,9 @@ function WorkspaceTopBar({
   showContextPanel: boolean;
   contextFilled: boolean;
   onToggleContext: () => void;
+  showKeysPanel: boolean;
+  keyCount: number;
+  onToggleKeys: () => void;
 }) {
   const isBuilding = buildStatus === "running";
   const rawName = projectName || projectId.slice(0, 8);
@@ -1736,6 +1759,20 @@ function WorkspaceTopBar({
             title={contextFilled ? "AI project context" : "AI project context — not set"}
           >
             <Sparkles className="h-4 w-4" />
+          </button>
+          <button
+            onClick={onToggleKeys}
+            className={cn(
+              "ws-iconbtn",
+              (showKeysPanel || keyCount > 0) && "text-orange-400",
+            )}
+            title={
+              keyCount > 0
+                ? `Project keys — ${keyCount} stored`
+                : "Project keys — none stored"
+            }
+          >
+            <KeyRound className="h-4 w-4" />
           </button>
           <button
             onClick={onToggleHistory}

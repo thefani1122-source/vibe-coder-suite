@@ -314,3 +314,69 @@ export async function startAnalysis(
     session?.["sessionId"] ?? session?.["session_id"] ?? res?.["sessionId"] ?? res?.["session_id"];
   return typeof id === "string" && id.length > 0 ? id : undefined;
 }
+
+/* ────────────────────────────────────────────────────────────────────────────
+ *  Project keys — the credentials a project's own tools may use
+ *
+ *  The builder can write a small tool for a job no built-in tool covers, which
+ *  is the alternative to asking the user to connect and pay for a third-party
+ *  integration. Such a tool declares the HOST it may reach and the NAME of a
+ *  credential — never a value — and the build waits for approval before it
+ *  runs. These four calls are the only way a value gets stored.
+ *
+ *  Note what is missing: there is no "get value". The server's list endpoint
+ *  returns names and dates only, by design, so nothing in this app can read a
+ *  stored value back. Replacing one means deleting it and adding it again.
+ * ──────────────────────────────────────────────────────────────────────────── */
+
+export interface ProjectKey {
+  id: string;
+  key: string;
+  environment: string;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+}
+
+/** Names and dates only — never values. */
+export async function listProjectKeys(
+  projectId: string,
+  environment = "production",
+): Promise<ProjectKey[]> {
+  const res = await apiGet<{ vars?: ProjectKey[] }>(
+    `/api/projects/${projectId}/env?environment=${environment}`,
+    { silent: true },
+  );
+  return Array.isArray(res?.vars) ? res.vars : [];
+}
+
+/** 409 when the name already exists in this environment — the caller says so. */
+export async function addProjectKey(
+  projectId: string,
+  key: string,
+  value: string,
+  environment = "production",
+): Promise<void> {
+  await apiPost(`/api/projects/${projectId}/env`, { key, value, environment }, { silent: true });
+}
+
+export async function updateProjectKey(
+  projectId: string,
+  key: string,
+  value: string,
+  environment = "production",
+): Promise<void> {
+  await apiPatch(`/api/projects/${projectId}/env/${encodeURIComponent(key)}`, {
+    value,
+    environment,
+  });
+}
+
+export async function deleteProjectKey(
+  projectId: string,
+  key: string,
+  environment = "production",
+): Promise<void> {
+  await apiDelete(
+    `/api/projects/${projectId}/env/${encodeURIComponent(key)}?environment=${environment}`,
+  );
+}

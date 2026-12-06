@@ -10,6 +10,7 @@ import {
   Settings,
   CreditCard,
   Plug,
+  Wrench,
   BarChart3,
   Tag,
   Sparkles,
@@ -35,6 +36,7 @@ const workspaceNav = [
   { title: "Dashboard", url: "/", icon: LayoutDashboard },
   { title: "My Projects", url: "/projects", icon: FolderGit2 },
   { title: "Skills", url: "/skills", icon: BookOpen },
+  { title: "Toolbox", url: "/tools", icon: Wrench },
   { title: "MCP", url: "/mcp", icon: Plug },
 ];
 
@@ -55,8 +57,7 @@ const legalNav = [
 export function AppSidebar() {
   const currentPath = useRouterState({ select: (s) => s.location.pathname });
   const isActive = (path: string) =>
-    currentPath === path ||
-    (path === "/projects" && currentPath.startsWith("/workspace/"));
+    currentPath === path || (path === "/projects" && currentPath.startsWith("/workspace/"));
   const { isAuthenticated } = useAuth();
   // Real shape from GET /api/users/me/billing (Lampcode's billing.ts) — usage
   // is billed in real USD, not an integer credit count.
@@ -83,10 +84,7 @@ export function AppSidebar() {
   const availableUsd = (billing?.monthlyLimitUsd ?? 3) + (billing?.rolloverUsd ?? 0);
   const remainingUsd = billing?.remainingUsd ?? availableUsd;
   return (
-    <Sidebar
-      collapsible="icon"
-      className="!bg-[#0a0a0a] [&_[data-sidebar=sidebar]]:!bg-[#0a0a0a]"
-    >
+    <Sidebar collapsible="icon" className="!bg-[#0a0a0a] [&_[data-sidebar=sidebar]]:!bg-[#0a0a0a]">
       <SidebarHeader className="border-b border-sidebar-border">
         <Link to="/" className="flex items-center gap-2 px-2 py-3">
           <BrandMark />

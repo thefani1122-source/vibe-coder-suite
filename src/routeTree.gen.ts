@@ -23,6 +23,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as TermsRouteImport } from './routes/terms'
+import { Route as ToolsRouteImport } from './routes/tools'
 import { Route as UsageRouteImport } from './routes/usage'
 import { Route as AuthCallbackRouteImport } from './routes/auth.callback'
 import { Route as WorkspaceProjectIdRouteImport } from './routes/workspace.$projectId'
@@ -97,6 +98,11 @@ const TermsRoute = TermsRouteImport.update({
   path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsRoute = ToolsRouteImport.update({
+  id: '/tools',
+  path: '/tools',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const UsageRoute = UsageRouteImport.update({
   id: '/usage',
   path: '/usage',
@@ -128,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
   '/terms': typeof TermsRoute
+  '/tools': typeof ToolsRoute
   '/usage': typeof UsageRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/workspace/$projectId': typeof WorkspaceProjectIdRoute
@@ -147,6 +154,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
   '/terms': typeof TermsRoute
+  '/tools': typeof ToolsRoute
   '/usage': typeof UsageRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/workspace/$projectId': typeof WorkspaceProjectIdRoute
@@ -167,6 +175,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
   '/terms': typeof TermsRoute
+  '/tools': typeof ToolsRoute
   '/usage': typeof UsageRoute
   '/auth/callback': typeof AuthCallbackRoute
   '/workspace/$projectId': typeof WorkspaceProjectIdRoute
@@ -188,6 +197,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/terms'
+    | '/tools'
     | '/usage'
     | '/auth/callback'
     | '/workspace/$projectId'
@@ -207,6 +217,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/terms'
+    | '/tools'
     | '/usage'
     | '/auth/callback'
     | '/workspace/$projectId'
@@ -226,6 +237,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/terms'
+    | '/tools'
     | '/usage'
     | '/auth/callback'
     | '/workspace/$projectId'
@@ -246,6 +258,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SkillsRoute: typeof SkillsRoute
   TermsRoute: typeof TermsRoute
+  ToolsRoute: typeof ToolsRoute
   UsageRoute: typeof UsageRoute
   AuthCallbackRoute: typeof AuthCallbackRoute
   WorkspaceProjectIdRoute: typeof WorkspaceProjectIdRoute
@@ -351,6 +364,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools': {
+      id: '/tools'
+      path: '/tools'
+      fullPath: '/tools'
+      preLoaderRoute: typeof ToolsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/usage': {
       id: '/usage'
       path: '/usage'
@@ -390,6 +410,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SkillsRoute: SkillsRoute,
   TermsRoute: TermsRoute,
+  ToolsRoute: ToolsRoute,
   UsageRoute: UsageRoute,
   AuthCallbackRoute: AuthCallbackRoute,
   WorkspaceProjectIdRoute: WorkspaceProjectIdRoute,

@@ -38,5 +38,11 @@ jobs:
         run: bun run lint
       - name: TypeScript typecheck
         run: bunx tsc --noEmit
+      # Not continue-on-error, unlike the lint baseline above: these cases are
+      # about what the UI SAYS, and a renderer that shows a stray empty bar or
+      # raw backticks is a bug a user sees. Added 2026-12-06, when these tests
+      # already existed in `scripts/` and nothing ran them.
+      - name: Tests
+        run: bun test
       - name: Production build
         run: bun run build

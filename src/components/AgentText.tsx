@@ -100,16 +100,25 @@ export function AgentMarkdown({ text, className }: { text: string; className?: s
     if (code !== null) {
       if (/^\s*```/.test(raw)) {
         // Closing fence — emit the collected lines as a monospace block.
+        //
+        // An EMPTY fence emits nothing. A `<pre>` carries its own padding and
+        // background, so a block with nothing in it rendered as a visible grey
+        // bar in the chat with no text and no explanation — the stray
+        // "backtick lines" a real conversation showed twice in one answer. A
+        // model opening and closing a fence with nothing between it has said
+        // nothing, and that is what should appear.
         const body = code.join("\n");
         codeHolder.lines = null;
-        blocks.push(
-          <pre
-            key={`code-${blocks.length}`}
-            className="overflow-x-auto rounded-md bg-white/[0.05] px-3 py-2 font-mono text-[12px] leading-relaxed text-white/80"
-          >
-            {body}
-          </pre>,
-        );
+        if (body.trim() !== "") {
+          blocks.push(
+            <pre
+              key={`code-${blocks.length}`}
+              className="overflow-x-auto rounded-md bg-white/[0.05] px-3 py-2 font-mono text-[12px] leading-relaxed text-white/80"
+            >
+              {body}
+            </pre>,
+          );
+        }
       } else {
         code.push(raw);
       }
@@ -120,9 +129,17 @@ export function AgentMarkdown({ text, className }: { text: string; className?: s
       return;
     }
 
-    const tableRow = normalizeTableLine(raw.trim());
+    // A run of three or more backticks that is NOT alone on its line is not a
+    // fence (the test above only matches a line that starts with one), so it
+    // used to reach the page as literal backticks. It carries no meaning to a
+    // reader either way, so it goes.
+    const tableRow = normalizeTableLine(raw.replace(/`{3,}/g, "").trim());
     const line =
-      tableRow !== null && tableRow !== "" ? tableRow : tableRow === "" ? "" : raw.trim();
+      tableRow !== null && tableRow !== ""
+        ? tableRow
+        : tableRow === ""
+          ? ""
+          : raw.replace(/`{3,}/g, "").trim();
 
     const bullet = /^[-*•]\s+(.*)$/.exec(line);
     if (bullet?.[1]) {
@@ -146,7 +163,11 @@ export function AgentMarkdown({ text, className }: { text: string; className?: s
       </p>,
     );
   });
-  if (codeHolder.lines !== null && codeHolder.lines.length > 0) {
+  // Mid-stream the closing fence has not arrived yet, so an open block still
+  // shows its content — dropping it would make text vanish and reappear as the
+  // stream lands. The same empty-body rule applies: `.length > 0` was not
+  // enough, because a fence followed by one blank line has a length of 1.
+  if (codeHolder.lines !== null && codeHolder.lines.join("\n").trim() !== "") {
     blocks.push(
       <pre
         key={`code-${blocks.length}`}

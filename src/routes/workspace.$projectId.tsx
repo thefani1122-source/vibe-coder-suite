@@ -26,6 +26,7 @@ import { ConnectDatabaseCard } from "@/components/ConnectDatabaseCard";
 import { FileTree } from "@/components/FileTree";
 import { SandpackPreview } from "@/components/SandpackPreview";
 import { E2BPreview } from "@/components/E2BPreview";
+import { PublishButton } from "@/components/PublishButton";
 import { HistoryPanel } from "@/components/HistoryPanel";
 import { createBuildSocket } from "@/lib/websocket";
 import {
@@ -1853,12 +1854,7 @@ function WorkspaceTopBar({
         >
           Share
         </button>
-        <button
-          className="ml-1 inline-flex h-8 items-center rounded-lg bg-orange-500 px-3.5 text-xs font-semibold text-white transition hover:bg-orange-400 active:bg-orange-600"
-          onClick={() => toast("Deploy to Vercel coming soon")}
-        >
-          Publish
-        </button>
+        <PublishButton projectId={projectId} />
       </div>
 
     </header>

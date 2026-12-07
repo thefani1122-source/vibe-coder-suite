@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Loader2, Check, AlertCircle, XCircle, ChevronRight, Sparkles } from "lucide-react";
+import { Loader2, Check, AlertCircle, XCircle, MinusCircle, ChevronRight, Sparkles } from "lucide-react";
 import { DiffView, type FileDiff } from "./DiffView";
 import { activityFromReasoning, latestThoughtLine } from "@/lib/build-timeline";
 import { splitReasoningParagraphs } from "@/lib/build-activity";
@@ -16,7 +16,13 @@ export interface BuildMessage {
   tool?: string;
   path?: string;
   done?: boolean;
-  activityStatus?: "running" | "done" | "failed";
+  /** "cancelled" is a step the build deliberately never ran — the spending
+   *  limit or the work-turn limit stopped it first. Kept apart from "failed"
+   *  because a red cross on a step that was never attempted reads as the tool
+   *  being broken: the owner saw a red "Checking GitHub" for a GitHub call
+   *  that was never made. `cancelReason` says which limit it was. */
+  activityStatus?: "running" | "done" | "failed" | "cancelled";
+  cancelReason?: string;
   details?: string;
   streaming?: boolean;
   files?: string[];
@@ -218,7 +224,10 @@ function ThinkingRow({ msg }: { msg: BuildMessage }) {
   );
 }
 
-function MessageRow({ msg, isLast }: { msg: BuildMessage; isLast: boolean }) {
+/** Exported for scripts/tool-result-states.test.tsx: the three tool-result
+ *  states have to be renderable in isolation, because the difference between
+ *  "failed" and "cancelled" is entirely in what this renders. */
+export function MessageRow({ msg, isLast }: { msg: BuildMessage; isLast: boolean }) {
   const showCursor = isLast && msg.streaming === true;
 
   switch (msg.type) {
@@ -252,13 +261,16 @@ function MessageRow({ msg, isLast }: { msg: BuildMessage; isLast: boolean }) {
       const status = msg.activityStatus ?? (msg.done ? "done" : "running");
       const isDone = status === "done";
       const isFailed = status === "failed";
+      const isCancelled = status === "cancelled";
       const label = msg.text?.trim() || msg.tool || "Working on a step";
       const diffs = msg.diffs ?? [];
 
       return (
         <div className="min-w-0 px-1.5 py-0.5">
           <div className="flex min-w-0 items-center gap-2">
-            {isFailed ? (
+            {isCancelled ? (
+              <MinusCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-amber-400/80" />
+            ) : isFailed ? (
               <XCircle aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-rose-400" />
             ) : isDone ? (
               <Check aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-emerald-400/90" />
@@ -269,17 +281,31 @@ function MessageRow({ msg, isLast }: { msg: BuildMessage; isLast: boolean }) {
               />
             )}
             <span
-              aria-label={`${label}: ${status}`}
+              aria-label={
+                isCancelled
+                  ? `${label}: not run${msg.cancelReason ? ` — ${msg.cancelReason}` : ""}`
+                  : `${label}: ${status}`
+              }
               className={cn(
                 "min-w-0 flex-1 truncate text-[13px] leading-relaxed",
-                isFailed
-                  ? "font-medium text-rose-300"
-                  : isDone
-                    ? "text-white/60"
-                    : "text-white/90",
+                isCancelled
+                  ? "text-white/45"
+                  : isFailed
+                    ? "font-medium text-rose-300"
+                    : isDone
+                      ? "text-white/60"
+                      : "text-white/90",
               )}
             >
               {label}
+              {/* Why it did not run, inline. A dimmed step with no explanation
+                  is the same unreadable absence as the red cross it replaces. */}
+              {isCancelled && (
+                <span className="text-white/35">
+                  {" — not run: "}
+                  {msg.cancelReason ?? "the build stopped before this step"}
+                </span>
+              )}
             </span>
             {msg.delta && (
               <span className="shrink-0 font-mono text-[10px] text-white/40">

@@ -18,6 +18,9 @@ export function ArchivedGroup({
     messages.filter((m) => m.type === "file_write").map((m) => m.path ?? m.text),
   );
   const steps = messages.filter((m) => m.type === "tool_call" || m.type === "tool_result").length;
+  // "cancelled" is deliberately not counted: a step the build never ran is not
+  // a step that failed, and marking the whole collapsed group as failed over
+  // one budget-cancelled call is the same lie the red cross used to tell.
   const failed = messages.some((m) => m.activityStatus === "failed" || m.type === "error");
 
   const parts: string[] = [];

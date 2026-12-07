@@ -563,12 +563,26 @@ function WorkspacePage() {
         id?: string;
         tool?: string;
         result?: string;
+        reason?: string;
         label?: string;
         delta?: string;
         diffs?: FileDiff[];
         diffsDropped?: boolean;
       }) => {
-      if (data.result !== "success" && data.result !== "error") return;
+      // Three accepted values, not two. "cancelled" is a step the build never
+      // ran — the spending limit or the work-turn limit stopped it first — and
+      // the backend emits it from exactly those two places. Anything else is
+      // still ignored, which leaves its row spinning: that is why a new value
+      // on the wire and a new value here have to ship together (CLAUDE.md
+      // bite 24). Until 2026-12-07 those cancellations arrived as "error" and
+      // put a red cross on a GitHub call that was never made.
+      if (
+        data.result !== "success" &&
+        data.result !== "error" &&
+        data.result !== "cancelled"
+      ) {
+        return;
+      }
       setMessages((prev) => {
         // By id when the backend sent one: matching on the tool NAME alone
         // settles whichever row happened to be running last, which is the
@@ -588,7 +602,15 @@ function WorkspacePage() {
         const updated = [...prev];
         updated[idx] = {
           ...updated[idx],
-          activityStatus: data.result === "error" ? "failed" : "done",
+          activityStatus:
+            data.result === "cancelled"
+              ? "cancelled"
+              : data.result === "error"
+                ? "failed"
+                : "done",
+          ...(data.result === "cancelled" && data.reason?.trim()
+            ? { cancelReason: data.reason.trim() }
+            : {}),
           ...(data.label?.trim() ? { text: data.label.trim() } : {}),
           ...(data.delta ? { delta: data.delta } : {}),
           ...(data.diffs && data.diffs.length > 0 ? { diffs: data.diffs } : {}),

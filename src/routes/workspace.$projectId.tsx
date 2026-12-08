@@ -292,6 +292,15 @@ function WorkspacePage() {
   // Workers, no COEP headers, no cross-origin isolation required.
   const [previewUrl,     setPreviewUrl]     = useState<string | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  /**
+   * How long the SERVER says it may take to bring the preview up, sent on
+   * build:preview_loading. 120 s was hard-coded in two places and the server
+   * never sent anything, so on Next.js — the default framework, whose sandbox
+   * budget is 180 s — the client could declare the preview dead while the
+   * server was still legitimately waiting for it. The fallback stays 120 s for
+   * an older backend that sends no budget.
+   */
+  const previewBudgetMsRef = useRef(120_000);
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewError,   setPreviewError]   = useState<string | null>(null);
 
@@ -860,7 +869,18 @@ function WorkspacePage() {
       socket.on(event, handlePreviewUrl);
     });
 
-    const handlePreviewLoading = () => {
+    const handlePreviewLoading = (payload?: unknown) => {
+      const sent =
+        payload && typeof payload === "object" && "timeoutMs" in payload
+          ? (payload as { timeoutMs?: unknown }).timeoutMs
+          : undefined;
+      // Only a real, positive, finite number moves the deadline. A garbled
+      // value must not become NaN: every comparison against NaN is false, so
+      // `Date.now() - startedAt > NaN` would never fire and the spinner would
+      // spin for ever on a preview that is never coming.
+      if (typeof sent === "number" && Number.isFinite(sent) && sent > 0) {
+        previewBudgetMsRef.current = sent;
+      }
       console.log("[Preview] E2B sandbox starting…");
       setIsFullstack(true);
       setPreviewError(null);
@@ -1125,7 +1145,7 @@ function WorkspacePage() {
           return;
         }
 
-        if (!stillBuilding && Date.now() - startedAt > 120_000) {
+        if (!stillBuilding && Date.now() - startedAt > previewBudgetMsRef.current) {
           setPreviewLoading(false);
           setPreviewError(
             "The build finished, but its preview never came up. The code is on the Code tab — " +
@@ -1133,7 +1153,7 @@ function WorkspacePage() {
           );
         }
       } catch {
-        if (!stillBuilding && Date.now() - startedAt > 120_000) {
+        if (!stillBuilding && Date.now() - startedAt > previewBudgetMsRef.current) {
           setPreviewLoading(false);
           setPreviewError("The preview could not be fetched from the backend.");
         }
